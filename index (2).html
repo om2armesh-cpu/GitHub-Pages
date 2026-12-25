@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b1140">
+<title>مين الدافور</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,#1b1140,#3b1d6e);color:#fff;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;font-size:17px}
+main{max-width:520px;margin:0 auto;padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
+h1{text-align:center;font-size:2.4rem;margin:12px 0;color:#ffd54a}
+h2{font-size:1.25rem;margin:8px 0;text-align:center}
+.card{background:rgba(255,255,255,.09);border-radius:18px;padding:14px;margin:12px 0}
+input,select,textarea,button{font:inherit;width:100%;border-radius:14px;border:0;padding:12px;margin:6px 0}
+input,select,textarea{background:#fff;color:#111}
+textarea{min-height:90px;direction:ltr;font-size:13px}
+button{min-height:54px;background:#ffd54a;color:#1b1140;font-weight:700;cursor:pointer}
+button.alt{background:#5b3fb0;color:#fff}
+button:disabled{opacity:.45}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+.code{font-size:2.6rem;letter-spacing:8px;text-align:center;direction:ltr;font-weight:800}
+.muted{opacity:.8;font-size:.9rem;text-align:center}
+.score{flex:1;background:rgba(0,0,0,.28);border-radius:14px;padding:10px;text-align:center}
+.score b{display:block;font-size:1.7rem;color:#ffd54a}
+.score.me{outline:2px solid #ffd54a}
+.bar{height:12px;background:rgba(0,0,0,.35);border-radius:8px;overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;background:#48e08a}
+#question{font-size:1.35rem;font-weight:700;text-align:center;min-height:70px}
+.opt{background:#fff;min-height:64px;text-align:right}
+.opt.picked{background:#8ec9ff}
+.opt.right{background:#48e08a;opacity:1}
+.opt.wrong{background:#ff7b7b;opacity:1}
+.opt.gone{visibility:hidden}
+.overlay{position:fixed;inset:0;background:rgba(10,5,30,.95);overflow:auto;z-index:5}
+.overlay.top{z-index:6}
+#toast{position:fixed;left:12px;right:12px;bottom:14px;background:#000d;padding:12px;border-radius:12px;text-align:center;z-index:9}
+</style>
+</head>
+<body>
+<main>
+<h1>مين الدافور 🤓</h1>
+
+<section id="home">
+	<div class="card">
+		<input id="name" maxlength="16" placeholder="اسمك" autocomplete="off">
+		<button id="createBtn">إنشاء غرفة</button>
+	</div>
+	<div class="card">
+		<input id="code" maxlength="4" inputmode="numeric" placeholder="رمز الغرفة (4 أرقام)" autocomplete="off" style="direction:ltr;text-align:center;font-size:1.4rem">
+		<button id="joinBtn">دخول الغرفة</button>
+	</div>
+	<div class="card">
+		<p class="muted">إذا الشبكة ما توصلكم بالرمز، استخدموا الربط اليدوي:</p>
+		<div class="row">
+			<button class="alt" id="manualHostBtn">أنا المضيف</button>
+			<button class="alt" id="manualJoinBtn">أنا الضيف</button>
+		</div>
+	</div>
+</section>
+
+<section id="lobby" hidden>
+	<div class="card" id="roomCard">
+		<p class="muted">رمز الغرفة</p>
+		<div class="code" id="roomCode"></div>
+		<button class="alt" id="shareBtn">نسخ رابط الدعوة</button>
+	</div>
+	<div class="card"><h2 id="lobbyStatus"></h2></div>
+	<div id="hostSetup">
+		<div class="card">
+			<label>عدد الأسئلة</label>
+			<select id="count"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option><option value="20">20</option></select>
+		</div>
+		<details class="card">
+			<summary>أسئلة من عندك (اختياري)</summary>
+			<input id="cq" maxlength="160" placeholder="السؤال">
+			<input id="c0" maxlength="60" placeholder="الإجابة الصحيحة">
+			<input id="c1" maxlength="60" placeholder="خيار خطأ 1">
+			<input id="c2" maxlength="60" placeholder="خيار خطأ 2">
+			<input id="c3" maxlength="60" placeholder="خيار خطأ 3">
+			<button class="alt" id="addQ">إضافة السؤال</button>
+			<p class="muted" id="customCount"></p>
+			<button class="alt" id="clearQ">مسح أسئلتي</button>
+			<label><input type="checkbox" id="onlyMine" style="width:auto"> أسئلتي فقط</label>
+		</details>
+		<button id="startBtn" disabled>ابدأ اللعب</button>
+	</div>
+</section>
+
+<section id="game" hidden>
+	<div class="row" id="scores"></div>
+	<div class="bar"><i id="timeBar"></i></div>
+	<p class="muted" id="info"></p>
+	<div class="card" id="question"></div>
+	<div id="options"></div>
+	<div class="row">
+		<button class="alt" id="fiftyBtn">50 / 50</button>
+		<button class="alt" id="doubleBtn">نقاط مضاعفة ×2</button>
+	</div>
+</section>
+
+<section id="end" hidden>
+	<div class="card"><h2 id="winner" style="font-size:1.8rem"></h2></div>
+	<div class="row" id="finalScores"></div>
+	<button id="againBtn">لعبة ثانية</button>
+	<p class="muted" id="againNote">بانتظار المضيف لبدء لعبة ثانية</p>
+</section>
+</main>
+
+<div class="overlay" id="waiting" hidden>
+	<main>
+		<h1>⏳</h1>
+		<h2 id="waitText"></h2>
+		<p class="muted">لا تقفل الصفحة. اللعبة موقفة وتكمل أول ما يرجع الاتصال.</p>
+		<button id="rewireBtn">إعادة الربط يدويًا</button>
+		<button class="alt leave">خروج</button>
+	</main>
+</div>
+
+<div class="overlay top" id="manual" hidden>
+	<main>
+		<h2 id="manualTitle"></h2>
+		<p class="muted" id="manualHelp"></p>
+		<div id="outBox">
+			<textarea id="outCode" readonly></textarea>
+			<button id="copyBtn">نسخ الكود</button>
+		</div>
+		<div id="inBox">
+			<textarea id="inCode" placeholder="الصق كود الطرف الثاني هنا"></textarea>
+			<button id="applyBtn">متابعة</button>
+		</div>
+		<button class="alt" id="closeManual">إغلاق</button>
+	</main>
+</div>
+<div id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+const DURATION = 20000, REVEAL = 5000, PREFIX = "dafoor-ar-v1-";
+const ICE = [{urls: "stun:stun.l.google.com:19302"}, {urls: "stun:stun.cloudflare.com:3478"}];
+
+// السؤال ثم الإجابة الصحيحة ثم ثلاثة خيارات خطأ (يتم خلط الترتيب وقت اللعب)
+const BANK = `ما عاصمة أستراليا؟|كانبرا|سيدني|ملبورن|بيرث
+ما أكبر كوكب في المجموعة الشمسية؟|المشتري|زحل|الأرض|نبتون
+ما أقرب كوكب إلى الشمس؟|عطارد|الزهرة|المريخ|الأرض
+أي كوكب يلقب بالكوكب الأحمر؟|المريخ|الزهرة|المشتري|عطارد
+كم عدد أضلاع الشكل السداسي؟|6|5|7|8
+ما أطول حيوان على وجه الأرض؟|الزرافة|الفيل|الجمل|النعامة
+ما أكبر محيط في العالم؟|الهادئ|الأطلسي|الهندي|المتجمد الشمالي
+ما الرمز الكيميائي للذهب؟|Au|Ag|Fe|Go
+ما عاصمة اليابان؟|طوكيو|أوساكا|كيوتو|سيول
+كم عدد لاعبي فريق كرة القدم داخل الملعب؟|11|10|9|12
+كم يومًا في السنة الكبيسة؟|366|365|364|360
+كم عدد سور القرآن الكريم؟|114|110|120|104
+ما أطول سورة في القرآن الكريم؟|البقرة|آل عمران|النساء|الأعراف
+ما عاصمة المملكة العربية السعودية؟|الرياض|جدة|مكة المكرمة|الدمام
+متى يوافق اليوم الوطني السعودي؟|23 سبتمبر|22 فبراير|2 ديسمبر|18 نوفمبر
+متى يوافق يوم التأسيس السعودي؟|22 فبراير|23 سبتمبر|11 مارس|25 يناير
+ما أعلى قمة جبلية فوق سطح البحر؟|إيفرست|كليمنجارو|كي 2|مون بلان
+ما الغاز الذي تمتصه النباتات في البناء الضوئي؟|ثاني أكسيد الكربون|الأكسجين|النيتروجين|الهيدروجين
+كم عدد قارات العالم؟|7|5|6|8
+كم عدد عظام جسم الإنسان البالغ؟|206|186|226|300
+ما أسرع حيوان بري؟|الفهد|الأسد|الحصان|الغزال
+من صاحب كتاب المقدمة؟|ابن خلدون|ابن بطوطة|ابن سينا|الجاحظ
+من العالم الذي يلقب بمؤسس علم الجبر؟|الخوارزمي|ابن الهيثم|الرازي|البيروني
+ما عاصمة كندا؟|أوتاوا|تورنتو|فانكوفر|مونتريال
+ما عملة اليابان؟|الين|اليوان|الوون|الروبية
+عند أي درجة مئوية يغلي الماء عند مستوى البحر؟|100|90|80|120
+ما الجذر التربيعي للعدد 144؟|12|14|11|16
+كم ناتج 7 × 8؟|56|54|63|48
+كم يساوي 15% من 200؟|30|15|25|35
+ما أكبر عضو في جسم الإنسان؟|الجلد|الكبد|الرئة|الدماغ
+ما أكبر حيوان يعيش اليوم؟|الحوت الأزرق|الفيل الأفريقي|القرش الحوتي|الزرافة
+من فاز بكأس العالم لكرة القدم 2022؟|الأرجنتين|فرنسا|البرازيل|كرواتيا
+أي دولة استضافت كأس العالم 2022؟|قطر|الإمارات|روسيا|البرازيل
+في أي منطقة سعودية تقع مدينة أبها؟|عسير|الباحة|جازان|نجران
+ما أكبر دولة عربية من حيث المساحة؟|الجزائر|السعودية|السودان|ليبيا
+ما النهر الذي يمر بمدينة القاهرة؟|النيل|الفرات|دجلة|الأردن
+ما البحر الذي يفصل السعودية عن أفريقيا؟|البحر الأحمر|البحر المتوسط|بحر العرب|البحر الأسود
+ما الاسم الشائع للمركب H2O؟|الماء|الملح|الأكسجين|السكر
+ما اللون الناتج من خلط الأزرق مع الأصفر؟|الأخضر|البرتقالي|البنفسجي|البني
+كم عدد حروف الهجاء العربية؟|28|26|29|30
+أي حيوان يلقب بسفينة الصحراء؟|الجمل|الحصان|الحمار|الغزال
+ما أصغر قارة من حيث المساحة؟|أستراليا|أوروبا|أنتاركتيكا|أمريكا الجنوبية
+ما العضو الذي يضخ الدم في الجسم؟|القلب|الكبد|الكلية|الرئة`.split("\n").map(l => l.split("|"));
+
+const $ = id => document.getElementById(id);
+// يقبل الأرقام العربية ٠-٩ ويحولها
+const digits = t => t.replace(/[٠-٩۰-۹]/g, d => d.charCodeAt(0) & 15).replace(/\D/g, "").slice(0, 4);
+const rand = n => Math.floor(Math.random() * n);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const store = {
+	get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+	set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let role = null, myName = "", room = "", mode = "peer";
+let peer = null, link = null, lastSeen = 0, online = false, lastTry = 0, manualPc = null;
+let G = null, view = null, signature = "", localEnd = 0, pending = false;
+let custom = store.get("dafoor-custom", []);
+let token = store.get("dafoor-token", null);
+if (!token) { token = Math.random().toString(36).slice(2); store.set("dafoor-token", token); }
+
+function toast(text) {
+	$("toast").textContent = text;
+	$("toast").hidden = false;
+	clearTimeout(toast.timer);
+	toast.timer = setTimeout(() => $("toast").hidden = true, 3200);
+}
+
+function show(screen) {
+	for (const s of ["home", "lobby", "game", "end"]) $(s).hidden = s !== screen;
+}
+
+async function copy(text, field) {
+	try { await navigator.clipboard.writeText(text); toast("تم النسخ"); }
+	catch (e) {
+		if (field) { field.focus(); field.select(); }
+		toast("انسخ النص يدويًا");
+	}
+}
+
+/* ---------- الاتصال ---------- */
+
+function makeLink(sendRaw, closeRaw) {
+	return {
+		send(m) { try { sendRaw(JSON.stringify(m)); } catch (e) {} },
+		close() { try { closeRaw(); } catch (e) {} }
+	};
+}
+
+function receive(from, raw) {
+	let m;
+	try { m = JSON.parse(raw); } catch (e) { return; }
+	if (!m || typeof m !== "object") return;
+	if (role === "host") hostMessage(from, m); else guestMessage(from, m);
+}
+
+function newCode() {
+	return String(1000 + rand(9000));
+}
+
+function startHostPeer() {
+	if (typeof Peer === "undefined") { toast("تعذر تحميل خدمة الرموز، استخدم الربط اليدوي"); return; }
+	peer = new Peer(PREFIX + room);
+	peer.on("open", () => renderLobby());
+	peer.on("connection", c => {
+		const l = makeLink(d => c.send(d), () => c.close());
+		c.on("data", d => receive(l, d));
+		c.on("close", () => { if (link === l) setOnline(false); });
+	});
+	peer.on("disconnected", () => setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000));
+	peer.on("error", e => {
+		if (e.type === "unavailable-id") {
+			peer.destroy();
+			room = newCode();
+			startHostPeer();
+		} else if (!online) toast("مشكلة في خدمة الرموز، جرّب الربط اليدوي");
+	});
+}
+
+function guestConnect() {
+	if (mode !== "peer" || role !== "guest") return;
+	lastTry = Date.now();
+	if (typeof Peer === "undefined") { toast("تعذر تحميل خدمة الرموز، استخدم الربط اليدوي"); return; }
+	if (!peer || peer.destroyed) {
+		peer = new Peer();
+		peer.on("open", () => guestConnect());
+		peer.on("error", e => {
+			if (e.type === "peer-unavailable") toast("الغرفة غير موجودة أو المضيف غير متصل");
+			else if (!online) toast("تعذر الاتصال، نعيد المحاولة");
+		});
+		return;
+	}
+	if (peer.disconnected) { peer.reconnect(); return; }
+	if (!peer.open) return;
+	if (link) link.close();
+	const c = peer.connect(PREFIX + room, {reliable: true});
+	const l = makeLink(d => c.send(d), () => c.close());
+	link = l;
+	c.on("open", () => { lastSeen = Date.now(); signature = ""; l.send({t: "hello", name: myName, token}); });
+	c.on("data", d => receive(l, d));
+	c.on("close", () => { if (link === l) setOnline(false); });
+}
+
+function setOnline(value) {
+	if (online === value) return;
+	online = value;
+	if (role === "host" && G && G.phase !== "lobby") {
+		if (!value) G.left = Math.max(0, G.deadline - Date.now());
+		else G.deadline = Date.now() + G.left;
+		G.paused = !value;
+	}
+	if (role === "host") { push(); renderLobby(); }
+	updateWaiting();
+}
+
+function updateWaiting() {
+	const inGame = view && view.phase !== "lobby";
+	$("waiting").hidden = online || !inGame;
+	$("waitText").textContent = role === "host" ? "بانتظار رجوع المنافس…" : "جاري إعادة الاتصال بالمضيف…";
+	if (online) $("manual").hidden = true;
+}
+
+/* ---------- الربط اليدوي (نسخ ولصق) ---------- */
+
+async function packSignal(description) {
+	const bytes = new TextEncoder().encode(JSON.stringify(description));
+	let bin = "";
+	bytes.forEach(b => bin += String.fromCharCode(b));
+	return "MD1." + btoa(bin);
+}
+
+function unpackSignal(text) {
+	const clean = text.replace(/\s+/g, "");
+	if (!clean.startsWith("MD1.")) throw new Error("bad code");
+	const bin = atob(clean.slice(4));
+	return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0))));
+}
+
+function gathered(pc) {
+	return new Promise(resolve => {
+		if (pc.iceGatheringState === "complete") return resolve();
+		const timer = setTimeout(resolve, 5000);
+		pc.addEventListener("icegatheringstatechange", () => {
+			if (pc.iceGatheringState === "complete") { clearTimeout(timer); resolve(); }
+		});
+	});
+}
+
+function wireChannel(channel, pc) {
+	const l = makeLink(d => channel.send(d), () => { channel.close(); pc.close(); });
+	channel.onopen = () => {
+		lastSeen = Date.now();
+		$("manual").hidden = true;
+		if (role === "guest") { link = l; signature = ""; l.send({t: "hello", name: myName, token}); show("lobby"); renderLobby(); }
+	};
+	channel.onmessage = e => receive(l, e.data);
+	channel.onclose = () => { if (link === l) setOnline(false); };
+}
+
+async function manualHost() {
+	mode = "manual";
+	$("manual").hidden = false;
+	$("manualTitle").textContent = "ربط يدوي: المضيف";
+	$("manualHelp").textContent = "1) انسخ الكود وأرسله للضيف. 2) الصق كود الرد الذي يرسله لك واضغط متابعة.";
+	$("outBox").hidden = false;
+	$("inBox").hidden = false;
+	$("inCode").value = "";
+	$("outCode").value = "جاري تجهيز الكود…";
+	if (manualPc && manualPc.connectionState !== "connected") manualPc.close();
+	const pc = new RTCPeerConnection({iceServers: ICE});
+	manualPc = pc;
+	wireChannel(pc.createDataChannel("game"), pc);
+	await pc.setLocalDescription(await pc.createOffer());
+	await gathered(pc);
+	if (manualPc === pc) $("outCode").value = await packSignal(pc.localDescription);
+}
+
+function manualGuest() {
+	mode = "manual";
+	$("manual").hidden = false;
+	$("manualTitle").textContent = "ربط يدوي: الضيف";
+	$("manualHelp").textContent = "الصق كود المضيف واضغط متابعة، ثم أرسل له كود الرد الذي سيظهر.";
+	$("outBox").hidden = true;
+	$("inBox").hidden = false;
+	$("inCode").value = "";
+}
+
+async function manualApply() {
+	try {
+		const signal = unpackSignal($("inCode").value);
+		if (role === "host") {
+			if (signal.type !== "answer") throw new Error("need answer");
+			await manualPc.setRemoteDescription(signal);
+			toast("جاري الربط… إذا ما اتصل خلال 20 ثانية غيّروا الشبكة");
+			return;
+		}
+		if (signal.type !== "offer") throw new Error("need offer");
+		if (manualPc) manualPc.close();
+		const pc = new RTCPeerConnection({iceServers: ICE});
+		manualPc = pc;
+		pc.ondatachannel = e => wireChannel(e.channel, pc);
+		await pc.setRemoteDescription(signal);
+		await pc.setLocalDescription(await pc.createAnswer());
+		$("manualHelp").textContent = "انسخ كود الرد وأرسله للمضيف، وخلّ هذه الصفحة مفتوحة.";
+		$("inBox").hidden = true;
+		$("outBox").hidden = false;
+		$("outCode").value = "جاري تجهيز الكود…";
+		await gathered(pc);
+		$("outCode").value = await packSignal(pc.localDescription);
+	} catch (e) {
+		toast("الكود غير صحيح أو ناقص، انسخه كاملًا");
+	}
+}
+
+/* ---------- منطق المضيف ---------- */
+
+function newPlayer(name) {
+	return {name, score: 0, streak: 0, answer: null, ms: 0, gain: 0, dbl: false, usedFifty: false, usedDouble: false, hidden: []};
+}
+
+function resetPlayer(p) {
+	Object.assign(p, newPlayer(p.name));
+}
+
+function hostMessage(from, m) {
+	if (m.t === "hello") {
+		const known = G.guestToken === m.token;
+		if (link && link !== from && online && !known) { from.send({t: "full"}); setTimeout(() => from.close(), 500); return; }
+		const old = link;
+		link = from;
+		if (old && old !== from) old.close();
+		G.guestToken = m.token;
+		const name = String(m.name || "الضيف").slice(0, 16);
+		if (!G.players[1]) G.players[1] = newPlayer(name); else G.players[1].name = name;
+		lastSeen = Date.now();
+		if (online) push(); else setOnline(true);
+		renderLobby();
+		return;
+	}
+	if (from !== link) return;
+	lastSeen = Date.now();
+	if (!online) setOnline(true);
+	if (m.t === "bye") { setOnline(false); return; }
+	apply(1, m);
+}
+
+function apply(index, m) {
+	if (!G || G.phase !== "q" || G.paused || m.i !== G.i) return;
+	const p = G.players[index];
+	if (!p || p.answer !== null) return;
+	const question = G.questions[G.i];
+	if (m.t === "answer") {
+		if (!Number.isInteger(m.c) || m.c < 0 || m.c > 3 || p.hidden.includes(m.c) || Date.now() > G.deadline) return;
+		const elapsed = DURATION - (G.deadline - Date.now());
+		// يعوض تأخر الشبكة للضيف بحد أقصى ثانية ونصف
+		const claimed = Number.isFinite(m.ms) ? m.ms : elapsed;
+		p.ms = index === 0 ? elapsed : Math.min(elapsed, Math.max(claimed, elapsed - 1500));
+		p.answer = m.c;
+	} else if (m.t === "fifty" && !p.usedFifty) {
+		p.usedFifty = true;
+		p.hidden = shuffle([0, 1, 2, 3].filter(x => x !== question.correct)).slice(0, 2);
+	} else if (m.t === "double" && !p.usedDouble) {
+		p.usedDouble = true;
+		p.dbl = true;
+	} else return;
+	push();
+	if (G.players.every(x => x.answer !== null)) reveal();
+}
+
+function buildQuestions() {
+	const count = Number($("count").value);
+	const mine = shuffle(custom.slice());
+	const others = $("onlyMine").checked && mine.length ? [] : shuffle(BANK.slice());
+	return shuffle(mine.concat(others).slice(0, count)).map(row => {
+		const options = shuffle(row.slice(1));
+		return {q: row[0], options, correct: options.indexOf(row[1])};
+	});
+}
+
+function startGame() {
+	if (!online || !G.players[1]) return;
+	G.players.forEach(resetPlayer);
+	G.questions = buildQuestions();
+	G.i = -1;
+	nextQuestion();
+}
+
+function nextQuestion() {
+	G.i++;
+	if (G.i >= G.questions.length) { G.phase = "end"; push(); return; }
+	for (const p of G.players) Object.assign(p, {answer: null, ms: 0, gain: 0, dbl: false, hidden: []});
+	G.phase = "q";
+	G.paused = false;
+	G.deadline = Date.now() + DURATION;
+	push();
+}
+
+function reveal() {
+	const correct = G.questions[G.i].correct;
+	for (const p of G.players) {
+		if (p.answer === correct) {
+			p.streak++;
+			const speed = Math.round(50 * Math.max(0, 1 - p.ms / DURATION));
+			p.gain = (100 + speed + Math.min(p.streak - 1, 3) * 20) * (p.dbl ? 2 : 1);
+			p.score += p.gain;
+		} else {
+			p.streak = 0;
+			p.gain = 0;
+		}
+	}
+	G.phase = "reveal";
+	G.deadline = Date.now() + REVEAL;
+	push();
+}
+
+function viewFor(index) {
+	const me = G.players[index];
+	const v = {
+		phase: G.phase, me: index, paused: G.paused,
+		players: G.players.map(p => p && {name: p.name, score: p.score, streak: p.streak, done: p.answer !== null, gain: G.phase === "reveal" ? p.gain : 0})
+	};
+	if (G.phase === "q" || G.phase === "reveal") {
+		const q = G.questions[G.i];
+		Object.assign(v, {
+			i: G.i, n: G.questions.length, q: q.q, options: q.options,
+			left: G.paused ? G.left : Math.max(0, G.deadline - Date.now()),
+			choice: me.answer, hidden: me.hidden, dbl: me.dbl, usedFifty: me.usedFifty, usedDouble: me.usedDouble,
+			correct: G.phase === "reveal" ? q.correct : null
+		});
+	}
+	return v;
+}
+
+function push() {
+	if (role !== "host" || !G) return;
+	render(viewFor(0));
+	if (link && G.players[1]) link.send({t: "state", v: viewFor(1)});
+}
+
+/* ---------- الضيف ---------- */
+
+function guestMessage(from, m) {
+	if (from !== link) return;
+	lastSeen = Date.now();
+	if (m.t === "full") { toast("الغرفة ممتلئة"); leave(); return; }
+	if (m.t === "bye") { toast("المضيف أنهى الغرفة"); setTimeout(leave, 1500); return; }
+	if (m.t === "state") {
+		online = true;
+		render(m.v);
+		updateWaiting();
+	}
+}
+
+function act(type, extra) {
+	if (!view || view.phase !== "q") return;
+	const message = Object.assign({t: type, i: view.i}, extra);
+	if (role === "host") apply(0, message);
+	else if (online) link.send(message);
+}
+
+/* ---------- العرض ---------- */
+
+function renderLobby() {
+	const host = role === "host";
+	$("hostSetup").hidden = !host;
+	$("roomCard").hidden = !host || mode !== "peer";
+	$("roomCode").textContent = room;
+	const other = view && view.players[host ? 1 : 0];
+	$("lobbyStatus").textContent = online
+		? (host ? "دخل " + G.players[1].name + " ✅" : "متصل ✅ بانتظار المضيف" + (other ? " " + other.name : ""))
+		: (host ? "بانتظار المنافس…" : "جاري الاتصال…");
+	$("startBtn").disabled = !online;
+}
+
+function scoreBoxes(box, v) {
+	box.textContent = "";
+	v.players.forEach((p, i) => {
+		if (!p) return;
+		const d = document.createElement("div");
+		d.className = "score" + (i === v.me ? " me" : "");
+		const name = document.createElement("span");
+		name.textContent = p.name + (v.phase === "q" && p.done ? " ✅" : "");
+		const score = document.createElement("b");
+		score.textContent = p.score;
+		const extra = document.createElement("small");
+		extra.textContent = v.phase === "reveal" && p.gain ? "+" + p.gain : p.streak > 1 ? "🔥 " + p.streak + " متتالية" : "\u00a0";
+		d.append(name, score, extra);
+		box.append(d);
+	});
+}
+
+function render(v) {
+	view = v;
+	if (v.left !== undefined) localEnd = Date.now() + v.left;
+	const next = JSON.stringify(Object.assign({}, v, {left: 0}));
+	if (next === signature) return;
+	signature = next;
+	pending = false;
+	if (v.phase === "lobby") { show("lobby"); renderLobby(); return; }
+	if (v.phase === "end") {
+		show("end");
+		scoreBoxes($("finalScores"), v);
+		const [a, b] = v.players;
+		$("winner").textContent = a.score === b.score ? "تعادل! كلكم دوافير 🤝" : "🏆 الدافور: " + (a.score > b.score ? a.name : b.name);
+		$("againBtn").hidden = role !== "host";
+		$("againNote").hidden = role === "host";
+		return;
+	}
+	show("game");
+	scoreBoxes($("scores"), v);
+	$("info").textContent = "سؤال " + (v.i + 1) + " من " + v.n + (v.dbl ? " • نقاطك مضاعفة ×2" : "");
+	$("question").textContent = v.q;
+	$("options").textContent = "";
+	v.options.forEach((text, i) => {
+		const b = document.createElement("button");
+		b.className = "opt";
+		b.textContent = text;
+		if (v.hidden.includes(i)) b.classList.add("gone");
+		if (v.choice === i) b.classList.add("picked");
+		if (v.phase === "reveal") {
+			if (i === v.correct) b.classList.add("right");
+			else if (v.choice === i) b.classList.add("wrong");
+		}
+		b.disabled = v.phase !== "q" || v.choice !== null;
+		b.onclick = () => {
+			if (pending) return;
+			pending = true;
+			b.classList.add("picked");
+			act("answer", {c: i, ms: DURATION - Math.max(0, localEnd - Date.now())});
+		};
+		$("options").append(b);
+	});
+	const locked = v.phase !== "q" || v.choice !== null;
+	$("fiftyBtn").disabled = locked || v.usedFifty;
+	$("doubleBtn").disabled = locked || v.usedDouble;
+}
+
+function leave() {
+	if (link) link.send({t: "bye"});
+	setTimeout(() => location.replace(location.pathname), 150);
+}
+
+/* ---------- الأزرار والمؤقتات ---------- */
+
+function begin(asRole) {
+	myName = $("name").value.trim();
+	if (!myName) { toast("اكتب اسمك أولًا"); $("name").focus(); return false; }
+	store.set("dafoor-name", myName);
+	role = asRole;
+	if (role === "host") {
+		G = {phase: "lobby", players: [newPlayer(myName), null], questions: [], i: 0, deadline: 0, left: 0, paused: false, guestToken: null};
+		view = viewFor(0);
+	}
+	return true;
+}
+
+$("createBtn").onclick = () => {
+	if (!begin("host")) return;
+	mode = "peer";
+	room = newCode();
+	show("lobby");
+	renderLobby();
+	startHostPeer();
+};
+$("joinBtn").onclick = () => {
+	const code = digits($("code").value);
+	if (code.length !== 4) { toast("رمز الغرفة 4 أرقام"); return; }
+	if (!begin("guest")) return;
+	mode = "peer";
+	room = code;
+	show("lobby");
+	renderLobby();
+	guestConnect();
+};
+$("manualHostBtn").onclick = () => {
+	if (!begin("host")) return;
+	mode = "manual";
+	show("lobby");
+	renderLobby();
+	manualHost();
+};
+$("manualJoinBtn").onclick = () => {
+	if (!begin("guest")) return;
+	manualGuest();
+};
+$("rewireBtn").onclick = () => role === "host" ? manualHost() : manualGuest();
+$("applyBtn").onclick = manualApply;
+$("copyBtn").onclick = () => copy($("outCode").value, $("outCode"));
+$("closeManual").onclick = () => {
+	$("manual").hidden = true;
+	if (role === "guest" && peer && room) mode = "peer";
+	if (!online && (!view || view.phase === "lobby")) leave();
+};
+$("shareBtn").onclick = () => copy(location.origin + location.pathname + "?room=" + room);
+$("startBtn").onclick = startGame;
+$("againBtn").onclick = () => { G.phase = "lobby"; push(); };
+$("fiftyBtn").onclick = () => act("fifty");
+$("doubleBtn").onclick = () => act("double");
+document.querySelectorAll(".leave").forEach(b => b.onclick = leave);
+
+function customLabel() {
+	$("customCount").textContent = "أسئلتك المحفوظة: " + custom.length;
+}
+$("addQ").onclick = () => {
+	const row = ["cq", "c0", "c1", "c2", "c3"].map(id => $(id).value.trim());
+	if (row.some(x => !x)) { toast("عبّئ السؤال والخيارات الأربعة"); return; }
+	if (new Set(row.slice(1)).size < 4) { toast("الخيارات لازم تكون مختلفة"); return; }
+	custom.push(row);
+	store.set("dafoor-custom", custom);
+	["cq", "c0", "c1", "c2", "c3"].forEach(id => $(id).value = "");
+	customLabel();
+	toast("انضاف السؤال");
+};
+$("clearQ").onclick = () => {
+	if (!confirm("تمسح كل أسئلتك؟")) return;
+	custom = [];
+	store.set("dafoor-custom", custom);
+	customLabel();
+};
+
+setInterval(() => {
+	if (role === "host" && G && !G.paused && (G.phase === "q" || G.phase === "reveal") && Date.now() >= G.deadline) {
+		if (G.phase === "q") reveal(); else nextQuestion();
+	}
+	if (view && view.left !== undefined && (view.phase === "q" || view.phase === "reveal")) {
+		const left = view.paused || !online ? view.left : Math.max(0, localEnd - Date.now());
+		const total = view.phase === "q" ? DURATION : REVEAL;
+		$("timeBar").style.width = Math.min(100, left / total * 100) + "%";
+		$("timeBar").style.background = left < 5000 && view.phase === "q" ? "#ff7b7b" : "#48e08a";
+	}
+}, 100);
+
+// نبض الاتصال وإعادة المحاولة
+setInterval(() => {
+	if (!role) return;
+	if (link) link.send({t: "ping"});
+	if (online && Date.now() - lastSeen > 8000) setOnline(false);
+	if (role === "guest" && !online && mode === "peer" && Date.now() - lastTry > 6000) guestConnect();
+	if (role === "host" && online) push();
+}, 2000);
+
+document.addEventListener("visibilitychange", () => {
+	if (document.hidden) return;
+	lastSeen = Date.now();
+	if (peer && !peer.destroyed && peer.disconnected) peer.reconnect();
+});
+
+window.addEventListener("beforeunload", e => {
+	if (role === "host" && G && G.phase !== "lobby") { e.preventDefault(); e.returnValue = ""; }
+});
+
+$("name").value = store.get("dafoor-name", "");
+const invited = new URLSearchParams(location.search).get("room");
+if (invited) $("code").value = digits(invited);
+customLabel();
+</script>
+</body>
+</html>
